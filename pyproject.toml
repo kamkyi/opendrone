@@ -24,10 +24,40 @@ dev = [
     "pytest-mock>=3.11.0",
 ]
 
+# ── Poetry (alternative to pip install) ──────────────────────────────────────
+# If you prefer Poetry, install it then run: poetry install
+# poetry install --extras ai     → include YOLOv8
+# poetry install --with dev      → include test tools
+# poetry run python main.py ...  → run inside the managed venv
+[tool.poetry]
+name        = "open-drone"
+version     = "0.1.0"
+description = "AI-assisted remote drone controller using MAVSDK, PX4/ArduPilot, and edge vision models."
+license     = "MIT"
+readme      = "README.md"
+packages    = [{ include = "src" }]
+
+[tool.poetry.dependencies]
+python           = ">=3.10,<3.15"
+mavsdk           = ">=1.4.0"
+opencv-python    = ">=4.8.0"
+numpy            = ">=1.24.0"
+PyYAML           = ">=6.0"
+ultralytics      = { version = ">=8.0.0", optional = true }
+
+[tool.poetry.extras]
+ai = ["ultralytics"]
+
+[tool.poetry.group.dev.dependencies]
+pytest           = ">=7.4.0"
+pytest-asyncio   = ">=0.21.0"
+pytest-mock      = ">=3.11.0"
+
+# ── pytest ────────────────────────────────────────────────────────────────────
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths    = ["tests"]
 
 [tool.setuptools.packages.find]
-where = ["."]
+where   = ["."]
 include = ["src*"]

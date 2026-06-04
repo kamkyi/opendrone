@@ -1,0 +1,65 @@
+# .github/workflows/deploy-pages.yml
+# -----------------------------------
+# Builds and deploys the docs/ static site to GitHub Pages whenever code is
+# pushed to main, or manually via the "Run workflow" button.
+#
+# Required repo settings (one-time setup):
+#   Settings → Pages → Source → GitHub Actions
+#
+# The site will be available at: https://kamkyi.github.io/opendrone
+
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**" # Deploy on any docs change
+      - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch: # Allow manual trigger from the Actions tab
+
+# Grant the default GITHUB_TOKEN the permissions needed for Pages deployment.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Only one deployment runs at a time; cancel any queued run if a newer one starts.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  # ── Job 1: Build ─────────────────────────────────────────────────────────────
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # The site is a plain static HTML/CSS/JS bundle in docs/.
+      # No build step is required — just upload the folder as a Pages artifact.
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/ # Upload only the docs/ directory
+
+  # ── Job 2: Deploy ─────────────────────────────────────────────────────────────
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

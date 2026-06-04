@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Open Drone — Open-source AI-assisted remote drone control with MAVSDK, PX4/ArduPilot, and edge vision models." />
+  <title>Open Drone — AI-Assisted Remote Drone Control</title>
+
+  <!-- Preconnect for Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── Reset & tokens ──────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0a0f1e;
+      --bg-card:     #111827;
+      --bg-card2:    #1a2235;
+      --border:      #1e2d45;
+      --accent:      #3b82f6;
+      --accent-glow: rgba(59,130,246,.25);
+      --accent2:     #06b6d4;
+      --green:       #10b981;
+      --amber:       #f59e0b;
+      --red:         #ef4444;
+      --text:        #e2e8f0;
+      --text-muted:  #8899aa;
+      --font:        'Inter', system-ui, sans-serif;
+      --mono:        'JetBrains Mono', 'Fira Code', monospace;
+      --radius:      12px;
+      --transition:  .2s ease;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.65;
+      overflow-x: hidden;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre { font-family: var(--mono); }
+
+    /* ── Scrollbar ───────────────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ── Navigation ──────────────────────────────────────────────────────── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .85rem 2rem;
+      background: rgba(10,15,30,.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      font-weight: 600;
+      font-size: 1.05rem;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .nav-brand svg { width: 28px; height: 28px; }
+
+    .nav-links { display: flex; gap: 1.6rem; align-items: center; }
+    .nav-links a {
+      color: var(--text-muted);
+      font-size: .9rem;
+      font-weight: 500;
+      transition: color var(--transition);
+    }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    .btn-nav {
+      background: var(--accent);
+      color: #fff !important;
+      padding: .4rem 1rem;
+      border-radius: 6px;
+      font-size: .85rem !important;
+      transition: opacity var(--transition) !important;
+    }
+    .btn-nav:hover { opacity: .85; text-decoration: none !important; }
+
+    /* ── Hero ────────────────────────────────────────────────────────────── */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 7rem 1.5rem 5rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Animated grid background */
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(59,130,246,.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59,130,246,.06) 1px, transparent 1px);
+      background-size: 40px 40px;
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 50%, #000 40%, transparent 100%);
+    }
+
+    /* Glow blob */
+    .hero::after {
+      content: '';
+      position: absolute;
+      top: 20%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 600px;
+      height: 300px;
+      background: radial-gradient(ellipse, var(--accent-glow) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      background: rgba(59,130,246,.12);
+      border: 1px solid rgba(59,130,246,.3);
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 600;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      padding: .3rem .85rem;
+      border-radius: 99px;
+      margin-bottom: 1.5rem;
+      position: relative;
+      z-index: 1;
+    }
+    .hero-badge::before {
+      content: '';
+      width: 7px; height: 7px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: .4; transform: scale(.7); }
+    }
+
+    .hero h1 {
+      font-size: clamp(2.4rem, 6vw, 4.2rem);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -.02em;
+      position: relative;
+      z-index: 1;
+      max-width: 820px;
+    }
+    .hero h1 span {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-sub {
+      margin-top: 1.2rem;
+      font-size: clamp(1rem, 2vw, 1.2rem);
+      color: var(--text-muted);
+      max-width: 580px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 1rem;
+      margin-top: 2.2rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      background: var(--accent);
+      color: #fff;
+      padding: .7rem 1.6rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: .95rem;
+      transition: transform var(--transition), box-shadow var(--transition);
+      box-shadow: 0 0 0 0 var(--accent-glow);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px var(--accent-glow);
+      text-decoration: none;
+      color: #fff;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      background: transparent;
+      color: var(--text);
+      padding: .7rem 1.6rem;
+      border-radius: 8px;
+      font-weight: 500;
+      font-size: .95rem;
+      border: 1px solid var(--border);
+      transition: border-color var(--transition), background var(--transition);
+    }
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      background: rgba(59,130,246,.08);
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    /* Stack badges */
+    .tech-stack {
+      display: flex;
+      gap: .6rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 2.5rem;
+      position: relative;
+      z-index: 1;
+    }
+    .tech-pill {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: .78rem;
+      font-weight: 500;
+      padding: .28rem .75rem;
+      border-radius: 99px;
+    }
+
+    /* ── Section layout ──────────────────────────────────────────────────── */
+    section { padding: 5rem 1.5rem; }
+    .container { max-width: 1080px; margin: 0 auto; }
+
+    .section-label {
+      display: inline-block;
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 600;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      margin-bottom: .75rem;
+    }
+
+    .section-title {
+      font-size: clamp(1.7rem, 4vw, 2.4rem);
+      font-weight: 700;
+      letter-spacing: -.02em;
+      line-height: 1.2;
+      margin-bottom: .75rem;
+    }
+    .section-sub {
+      color: var(--text-muted);
+      max-width: 560px;
+      margin-bottom: 3rem;
+    }
+
+    /* ── Features grid ───────────────────────────────────────────────────── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .feature-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.6rem;
+      transition: border-color var(--transition), transform var(--transition);
+    }
+    .feature-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-3px);
+    }
+
+    .feature-icon {
+      width: 40px; height: 40px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+      margin-bottom: 1rem;
+    }
+
+    .feature-card h3 { font-size: 1rem; font-weight: 600; margin-bottom: .4rem; }
+    .feature-card p  { font-size: .88rem; color: var(--text-muted); line-height: 1.6; }
+
+    /* ── Architecture ────────────────────────────────────────────────────── */
+    .arch-section { background: var(--bg-card); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+
+    .arch-diagram {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .arch-box {
+      background: var(--bg-card2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.4rem 1.6rem;
+    }
+    .arch-box h4 {
+      font-size: .78rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: .75rem;
+    }
+    .arch-box .arch-name {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: .3rem;
+    }
+    .arch-box p { font-size: .84rem; color: var(--text-muted); }
+
+    .arch-arrow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .3rem;
+      color: var(--text-muted);
+      font-size: .75rem;
+      font-weight: 500;
+      text-align: center;
+    }
+    .arch-arrow .arrow-line {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--accent2);
+    }
+
+    .arch-bottom {
+      display: flex;
+      justify-content: center;
+      margin-top: 1.5rem;
+    }
+    .arch-bottom .arch-box { min-width: 280px; text-align: center; }
+
+    .arch-vertical {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      color: var(--text-muted);
+      font-size: .78rem;
+      margin: .75rem 0;
+    }
+
+    /* ── Modules ─────────────────────────────────────────────────────────── */
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .module-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+    .module-path {
+      font-family: var(--mono);
+      font-size: .78rem;
+      color: var(--accent2);
+      margin-bottom: .5rem;
+    }
+    .module-card p { font-size: .84rem; color: var(--text-muted); }
+
+    /* ── Safety table ────────────────────────────────────────────────────── */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .88rem;
+    }
+    thead th {
+      text-align: left;
+      padding: .75rem 1rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: .78rem;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+    tbody td {
+      padding: .75rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--bg-card2); }
+
+    .badge-red    { color: var(--red); }
+    .badge-amber  { color: var(--amber); }
+    .badge-green  { color: var(--green); }
+
+    /* ── Quick start ─────────────────────────────────────────────────────── */
+    .quickstart-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.5rem;
+      margin-top: 2rem;
+    }
+
+    .qs-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .qs-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .9rem 1.2rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .qs-title {
+      font-size: .88rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+
+    .qs-tag {
+      font-size: .7rem;
+      font-weight: 600;
+      padding: .15rem .55rem;
+      border-radius: 4px;
+    }
+    .tag-recommended { background: rgba(16,185,129,.15); color: var(--green); border: 1px solid rgba(16,185,129,.25); }
+    .tag-simple      { background: rgba(59,130,246,.15); color: var(--accent); border: 1px solid rgba(59,130,246,.25); }
+    .tag-isolated    { background: rgba(245,158,11,.15); color: var(--amber); border: 1px solid rgba(245,158,11,.25); }
+
+    pre.code-block {
+      padding: 1.1rem 1.2rem;
+      font-size: .8rem;
+      line-height: 1.7;
+      overflow-x: auto;
+      color: #a8d8b9;
+    }
+    pre.code-block .comment { color: var(--text-muted); }
+    pre.code-block .cmd { color: #93c5fd; }
+    pre.code-block .str { color: #fca5a5; }
+
+    /* ── CTA ─────────────────────────────────────────────────────────────── */
+    .cta-section {
+      text-align: center;
+      padding: 6rem 1.5rem;
+      border-top: 1px solid var(--border);
+    }
+    .cta-section .section-title { margin-bottom: 1rem; }
+    .cta-section p { color: var(--text-muted); margin-bottom: 2rem; }
+
+    /* ── Footer ──────────────────────────────────────────────────────────── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem 1.5rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: .84rem;
+    }
+    footer a { color: var(--text-muted); }
+    footer a:hover { color: var(--text); }
+
+    /* ── Responsive ──────────────────────────────────────────────────────── */
+    @media (max-width: 680px) {
+      nav { padding: .75rem 1rem; }
+      .nav-links a:not(.btn-nav) { display: none; }
+      .arch-diagram { grid-template-columns: 1fr; }
+      .arch-arrow { transform: rotate(90deg); }
+      .arch-bottom { margin-top: 0; }
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- ── Navigation ──────────────────────────────────────────────────────────── -->
+<nav>
+  <a class="nav-brand" href="#">
+    <!-- Drone SVG icon -->
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="2"/>
+      <path d="M12 10V6m0 12v-4M10 12H6m12 0h-4"/>
+      <circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/>
+      <circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>
+    </svg>
+    Open Drone
+  </a>
+  <div class="nav-links">
+    <a href="#features">Features</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#quickstart">Quick Start</a>
+    <a href="https://github.com/kamkyi/opendrone" class="btn-nav">GitHub</a>
+  </div>
+</nav>
+
+<!-- ── Hero ───────────────────────────────────────────────────────────────── -->
+<section class="hero">
+  <div class="hero-badge">Open Source · MIT License</div>
+  <h1>AI-Assisted <span>Remote Drone</span> Control</h1>
+  <p class="hero-sub">
+    Edge AI meets autonomous flight — MAVSDK, PX4/ArduPilot, YOLOv8 visual
+    tracking, and production-grade safety failsafes in a single async Python framework.
+  </p>
+  <div class="hero-actions">
+    <a href="#quickstart" class="btn-primary">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      Get Started
+    </a>
+    <a href="https://github.com/kamkyi/opendrone" class="btn-secondary">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+      View on GitHub
+    </a>
+  </div>
+  <div class="tech-stack">
+    <span class="tech-pill">Python 3.10+</span>
+    <span class="tech-pill">MAVSDK</span>
+    <span class="tech-pill">PX4 / ArduPilot</span>
+    <span class="tech-pill">YOLOv8</span>
+    <span class="tech-pill">asyncio</span>
+    <span class="tech-pill">OpenCV</span>
+    <span class="tech-pill">ROS 2 ready</span>
+    <span class="tech-pill">NVIDIA Jetson</span>
+  </div>
+</section>
+
+<!-- ── Features ────────────────────────────────────────────────────────────── -->
+<section id="features">
+  <div class="container">
+    <span class="section-label">What it does</span>
+    <h2 class="section-title">Everything you need for autonomous flight</h2>
+    <p class="section-sub">A modular, production-grade Python stack. Swap out any layer — ML model, flight stack, or hardware platform — without touching the rest.</p>
+
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(59,130,246,.15);">🔗</div>
+        <h3>Async MAVLink Control</h3>
+        <p>Non-blocking arm, takeoff, land, RTL, hold, and offboard velocity commands via MAVSDK-Python and Python's <code>asyncio</code>.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(6,182,212,.15);">👁</div>
+        <h3>Edge AI Detection</h3>
+        <p>Pluggable YOLOv8 inference with auto-fallback to a built-in <code>PlaceholderDetector</code> — run the full pipeline on SITL without a GPU.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(16,185,129,.15);">🎯</div>
+        <h3>Visual Tracking Loop</h3>
+        <p>Three independent PID controllers translate pixel offset + apparent size into real-time body-frame velocity + yaw-rate commands.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(245,158,11,.15);">🛡</div>
+        <h3>Production Safety</h3>
+        <p>Telemetry staleness watchdog, critical battery RTL, GPS degradation warnings, and RC override support baked in from day one.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(239,68,68,.15);">⚙️</div>
+        <h3>Zero-Config SITL</h3>
+        <p>Works out-of-the-box with PX4 SITL + Gazebo Classic. One command connects and flies a simulated drone with full AI tracking.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(139,92,246,.15);">🔌</div>
+        <h3>Modular Architecture</h3>
+        <p>Clean separation: <em>drone/</em>, <em>vision/</em>, <em>tracking/</em>, <em>safety/</em>. Each subsystem is independently testable and replaceable.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Architecture ────────────────────────────────────────────────────────── -->
+<section id="architecture" class="arch-section">
+  <div class="container">
+    <span class="section-label">System Design</span>
+    <h2 class="section-title">Hardware-to-AI layer diagram</h2>
+    <p class="section-sub">Two hardware boards communicate over MAVLink. The companion computer runs all AI and control logic; the flight controller handles physics.</p>
+
+    <div class="arch-diagram">
+      <!-- Flight Controller -->
+      <div class="arch-box">
+        <h4>Flight Controller</h4>
+        <div class="arch-name">Pixhawk (PX4 / ArduPilot)</div>
+        <p>Low-level actuator control, IMU fusion, attitude estimation, and hardware failsafes.</p>
+      </div>
+
+      <!-- Arrow -->
+      <div class="arch-arrow">
+        <div class="arrow-line">←→</div>
+        <div>MAVLink</div>
+        <div style="font-size:.7rem;margin-top:.15rem;">USB / Serial</div>
+      </div>
+
+      <!-- Companion Computer -->
+      <div class="arch-box">
+        <h4>Companion Computer</h4>
+        <div class="arch-name">NVIDIA Jetson / Pi 5</div>
+        <p>MAVSDK-Python, YOLOv8 inference, PID tracking loop, safety monitor, and camera pipeline.</p>
+      </div>
+    </div>
+
+    <div class="arch-vertical">
+      <div style="width:1px;height:30px;background:var(--border);"></div>
+      <div style="color:var(--text-muted);font-size:.78rem;padding:.2rem .7rem;">4G / 5G / Wi-Fi (MAVLink over TCP/UDP)</div>
+      <div style="width:1px;height:30px;background:var(--border);"></div>
+    </div>
+
+    <div class="arch-bottom">
+      <div class="arch-box">
+        <h4>Ground Control Station</h4>
+        <div class="arch-name">QGroundControl / Custom GCS</div>
+        <p>Mission planning, telemetry display, and manual RC override.</p>
+      </div>
+    </div>
+
+    <!-- Module layout -->
+    <h3 style="margin-top:3rem;margin-bottom:1rem;font-size:1rem;color:var(--text-muted);font-weight:500;">Source module layout</h3>
+    <div class="modules-grid">
+      <div class="module-card">
+        <div class="module-path">src/drone/controller.py</div>
+        <p>connect · arm · takeoff · land · RTL · hold</p>
+      </div>
+      <div class="module-card">
+        <div class="module-path">src/drone/telemetry.py</div>
+        <p>battery · GPS · position · heading · armed state</p>
+      </div>
+      <div class="module-card">
+        <div class="module-path">src/drone/offboard.py</div>
+        <p>body-frame & NED velocity · setpoint heartbeat</p>
+      </div>
+      <div class="module-card">
+        <div class="module-path">src/vision/camera.py</div>
+        <p>async OpenCV frame generator (thread-pool backed)</p>
+      </div>
+      <div class="module-card">
+        <div class="module-path">src/vision/detector.py</div>
+        <p>YOLOv8Detector · PlaceholderDetector · factory</p>
+      </div>
+      <div class="module-card">
+        <div class="module-path">src/tracking/tracker.py</div>
+        <p>PID × 3 · pixel→velocity · dead-zone · clamp</p>
+      </div>
+      <div class="module-card">
+        <div class="module-path">src/safety/failsafe.py</div>
+        <p>staleness watchdog · battery RTL · GPS warning</p>
+      </div>
+      <div class="module-card">
+        <div class="module-path">main.py</div>
+        <p>asyncio orchestration · SIGINT/SIGTERM shutdown</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Safety ──────────────────────────────────────────────────────────────── -->
+<section id="safety">
+  <div class="container">
+    <span class="section-label">Built-in safeguards</span>
+    <h2 class="section-title">Safety failsafe hierarchy</h2>
+    <p class="section-sub">Every flight-critical condition has a defined response. Critical conditions trigger RTL immediately; RTL failure falls back to Hold.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Condition</th>
+            <th>Threshold</th>
+            <th>Response</th>
+            <th>Severity</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Telemetry stale</td>
+            <td>&gt; 3 s without update</td>
+            <td>Immediate RTL → Hold fallback</td>
+            <td><span class="badge-red">CRITICAL</span></td>
+          </tr>
+          <tr>
+            <td>Battery critical</td>
+            <td>&lt; 15 % remaining</td>
+            <td>Immediate RTL → Hold fallback</td>
+            <td><span class="badge-red">CRITICAL</span></td>
+          </tr>
+          <tr>
+            <td>Battery low</td>
+            <td>&lt; 20 % remaining</td>
+            <td>Warning logged; flight continues</td>
+            <td><span class="badge-amber">WARNING</span></td>
+          </tr>
+          <tr>
+            <td>GPS degraded</td>
+            <td>Fix type &lt; 3D Fix</td>
+            <td>Warning logged; flight continues</td>
+            <td><span class="badge-amber">WARNING</span></td>
+          </tr>
+          <tr>
+            <td>RC manual override</td>
+            <td>Mode switch stick toggle</td>
+            <td>PX4 exits offboard automatically</td>
+            <td><span class="badge-green">SAFE</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ── Quick Start ─────────────────────────────────────────────────────────── -->
+<section id="quickstart">
+  <div class="container">
+    <span class="section-label">Get flying</span>
+    <h2 class="section-title">Quick start guides</h2>
+    <p class="section-sub">Three ways to set up a fully isolated, reproducible environment. Poetry is recommended for day-to-day development.</p>
+
+    <div class="quickstart-grid">
+
+      <!-- Poetry -->
+      <div class="qs-card">
+        <div class="qs-header">
+          <span class="qs-title">🎭 Poetry</span>
+          <span class="qs-tag tag-recommended">Recommended</span>
+        </div>
+        <pre class="code-block"><span class="comment"># Install Poetry (once)</span>
+<span class="cmd">curl</span> -sSL https://install.python-poetry.org | python3 -
+
+<span class="comment"># Clone & install</span>
+<span class="cmd">git clone</span> https://github.com/kamkyi/opendrone
+<span class="cmd">cd</span> opendrone
+<span class="cmd">poetry install</span>            <span class="comment"># creates venv + lock</span>
+<span class="cmd">poetry install --extras ai</span> <span class="comment"># + YOLOv8</span>
+
+<span class="comment"># Run</span>
+<span class="cmd">poetry run python</span> main.py \
+  --connect udp://:14540</pre>
+      </div>
+
+      <!-- pip venv -->
+      <div class="qs-card">
+        <div class="qs-header">
+          <span class="qs-title">🐍 pip + venv</span>
+          <span class="qs-tag tag-simple">Simple</span>
+        </div>
+        <pre class="code-block"><span class="comment"># Create isolated environment</span>
+<span class="cmd">python3 -m venv</span> .venv
+<span class="cmd">source</span> .venv/bin/activate
+<span class="comment"># Windows: .venv\Scripts\activate</span>
+
+<span class="comment"># Install</span>
+<span class="cmd">pip install</span> -e <span class="str">".[dev]"</span>
+<span class="cmd">pip install</span> -e <span class="str">".[ai]"</span>  <span class="comment"># + YOLOv8</span>
+
+<span class="comment"># Run</span>
+<span class="cmd">python</span> main.py \
+  --connect udp://:14540</pre>
+      </div>
+
+      <!-- Docker -->
+      <div class="qs-card">
+        <div class="qs-header">
+          <span class="qs-title">🐳 Docker</span>
+          <span class="qs-tag tag-isolated">System-level isolation</span>
+        </div>
+        <pre class="code-block"><span class="comment"># Build image</span>
+<span class="cmd">docker build</span> -t opendrone .
+
+<span class="comment"># Run (pass UDP port for SITL)</span>
+<span class="cmd">docker run</span> --rm \
+  --network host \
+  opendrone \
+  --connect udp://:14540
+
+<span class="comment"># With camera device</span>
+<span class="cmd">docker run</span> --rm \
+  --network host \
+  --device /dev/video0 \
+  opendrone</pre>
+      </div>
+
+    </div>
+
+    <!-- Tests -->
+    <div style="margin-top:2rem;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
+      <div class="qs-header">
+        <span class="qs-title">✅ Run the test suite</span>
+        <span class="qs-tag tag-simple">No hardware needed</span>
+      </div>
+      <pre class="code-block"><span class="comment"># Poetry</span>
+<span class="cmd">poetry run pytest</span> tests/ -v
+
+<span class="comment"># pip venv</span>
+<span class="cmd">pytest</span> tests/ -v
+
+<span class="comment"># Docker</span>
+<span class="cmd">docker run</span> --rm opendrone pytest tests/ -v</pre>
+    </div>
+  </div>
+</section>
+
+<!-- ── CTA ─────────────────────────────────────────────────────────────────── -->
+<section class="cta-section">
+  <div class="container">
+    <h2 class="section-title">Ready to fly?</h2>
+    <p>Star the repo, open an issue, or submit a pull request.<br>Contributions of all kinds are welcome.</p>
+    <div class="hero-actions" style="justify-content:center;">
+      <a href="https://github.com/kamkyi/opendrone" class="btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+        GitHub Repository
+      </a>
+      <a href="https://github.com/kamkyi/opendrone/issues" class="btn-secondary">Open an Issue</a>
+    </div>
+  </div>
+</section>
+
+<!-- ── Footer ─────────────────────────────────────────────────────────────── -->
+<footer>
+  <div class="container">
+    <p>
+      <strong style="color:var(--text)">Open Drone</strong> &nbsp;·&nbsp;
+      Released under the <a href="https://github.com/kamkyi/opendrone/blob/main/LICENSE">MIT License</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/kamkyi/opendrone">GitHub</a>
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>

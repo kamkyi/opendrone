@@ -1,0 +1,46 @@
+# .dockerignore
+# Prevents build-time secrets, large binaries, and dev artefacts from being
+# copied into the Docker image (keeps the build context small and fast).
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Model weights (large — mount via volume or download inside image at runtime)
+models/*.pt
+models/*.onnx
+models/*.tflite
+models/*.engine
+
+# Test / CI artefacts
+.pytest_cache/
+.coverage
+htmlcov/
+junit*.xml
+
+# Git + CI config (not needed at runtime)
+.git/
+.github/
+
+# Docs site (not needed at runtime)
+docs/
+
+# Dev tooling
+.vscode/
+.idea/
+
+# Logs
+logs/
+*.log
+
+# macOS
+.DS_Store
+
+# Scripts (optional; remove if you want them inside the image)
+scripts/

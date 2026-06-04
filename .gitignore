@@ -1,4 +1,4 @@
-# Python
+# ── Python ────────────────────────────────────────────────────────────────────
 __pycache__/
 *.py[cod]
 *$py.class
@@ -9,33 +9,51 @@ dist/
 build/
 .eggs/
 
-# Virtual environments
+# ── Virtual environments ───────────────────────────────────────────────────────
 .venv/
 venv/
 env/
 
-# IDE / editor
+# ── Poetry ────────────────────────────────────────────────────────────────────
+# Keep poetry.lock committed — it guarantees reproducible installs.
+# Do NOT add poetry.lock here.
+.poetry/
+
+# ── Docker ────────────────────────────────────────────────────────────────────
+# Ignore local image build cache artefacts; never ignore Dockerfile itself.
+*.tar           # exported image tarballs
+docker-compose.override.yml
+
+# ── IDE / editor ──────────────────────────────────────────────────────────────
 .vscode/
 .idea/
 *.swp
 *.swo
+*.sublime-project
+*.sublime-workspace
 
-# Logs & runtime artefacts
+# ── Logs & runtime artefacts ──────────────────────────────────────────────────
 logs/
 *.log
 
-# Model weights (large binary files)
+# ── Model weights (large binary files — download separately) ──────────────────
 models/*.pt
 models/*.onnx
 models/*.tflite
+models/*.engine   # TensorRT
+models/*.mlmodel  # CoreML
 
-# Test artefacts
+# ── Test / coverage artefacts ─────────────────────────────────────────────────
 .pytest_cache/
 .coverage
+.coverage.*
 htmlcov/
+junit*.xml
 
-# macOS
+# ── macOS ─────────────────────────────────────────────────────────────────────
 .DS_Store
+.AppleDouble
+.LSOverride
 
-# MAVSDK server binary (downloaded at runtime)
+# ── MAVSDK server binary (downloaded at runtime) ──────────────────────────────
 mavsdk_server
