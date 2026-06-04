@@ -68,20 +68,20 @@ open-drone/
 - Python **3.10+**
 - A PX4 or ArduPilot flight controller **or** a SITL simulator
 
-### Clone & Install
+### Clone & Install With Poetry
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/open-drone.git
-cd open-drone
+git clone https://github.com/kamkyi/opendrone.git
+cd opendrone
 
-# Production dependencies
-pip install -e .
+# Install Poetry once if you do not already have it
+curl -sSL https://install.python-poetry.org | python3 -
 
-# With YOLOv8 support
-pip install -e ".[ai]"
+# Install runtime and development dependencies
+poetry install --with dev
 
-# With development tools (pytest, mocking)
-pip install -e ".[dev]"
+# Optional: include YOLOv8 / Ultralytics support
+poetry install --with dev --extras ai
 ```
 
 ### Download a YOLOv8 Model (optional)
@@ -89,7 +89,7 @@ pip install -e ".[dev]"
 ```bash
 mkdir -p models
 # nano model — fast, runs on edge hardware
-python -c "from ultralytics import YOLO; YOLO('yolov8n.pt').export()"
+poetry run python -c "from ultralytics import YOLO; YOLO('yolov8n.pt').export()"
 mv yolov8n.pt models/
 ```
 
@@ -111,13 +111,13 @@ make px4_sitl gazebo-classic
 **2. Run the AI Pilot:**
 
 ```bash
-python main.py --connect udp://:14540
+poetry run python main.py --connect udp://:14540
 ```
 
 **3. Override any config value at runtime:**
 
 ```bash
-python main.py --connect udp://:14540 --config config.yaml
+poetry run python main.py --connect udp://:14540 --config config.yaml
 ```
 
 ---
@@ -156,7 +156,7 @@ Safety is paramount in autonomous aviation. This codebase enforces:
 ## Running Tests
 
 ```bash
-pytest tests/ -v
+poetry run pytest tests/ -v
 ```
 
 ---
@@ -166,4 +166,3 @@ pytest tests/ -v
 Contributions are welcome! Please open an issue or submit a pull request for bugs, performance optimisations, or new model integrations.
 
 **License:** MIT
-# opendrone

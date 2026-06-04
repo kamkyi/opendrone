@@ -134,7 +134,7 @@ class YOLOv8Detector(BaseDetector):
         except ImportError as exc:
             raise RuntimeError(
                 "The 'ultralytics' package is required for YOLOv8Detector. "
-                "Install it with:  pip install ultralytics"
+                "Install it with: poetry install --extras ai"
             ) from exc
 
         self._model = YOLO(model_path)

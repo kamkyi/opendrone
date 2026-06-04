@@ -748,11 +748,10 @@
   <div class="container">
     <span class="section-label">Get flying</span>
     <h2 class="section-title">Quick start guides</h2>
-    <p class="section-sub">Three ways to set up a fully isolated, reproducible environment. Poetry is recommended for day-to-day development.</p>
+    <p class="section-sub">Use Poetry for a fully isolated, reproducible Python environment.</p>
 
     <div class="quickstart-grid">
 
-      <!-- Poetry -->
       <div class="qs-card">
         <div class="qs-header">
           <span class="qs-title">🎭 Poetry</span>
@@ -764,54 +763,12 @@
 <span class="comment"># Clone & install</span>
 <span class="cmd">git clone</span> https://github.com/kamkyi/opendrone
 <span class="cmd">cd</span> opendrone
-<span class="cmd">poetry install</span>            <span class="comment"># creates venv + lock</span>
-<span class="cmd">poetry install --extras ai</span> <span class="comment"># + YOLOv8</span>
+<span class="cmd">poetry install --with dev</span>            <span class="comment"># app + tests</span>
+<span class="cmd">poetry install --with dev --extras ai</span> <span class="comment"># + YOLOv8</span>
 
 <span class="comment"># Run</span>
 <span class="cmd">poetry run python</span> main.py \
   --connect udp://:14540</pre>
-      </div>
-
-      <!-- pip venv -->
-      <div class="qs-card">
-        <div class="qs-header">
-          <span class="qs-title">🐍 pip + venv</span>
-          <span class="qs-tag tag-simple">Simple</span>
-        </div>
-        <pre class="code-block"><span class="comment"># Create isolated environment</span>
-<span class="cmd">python3 -m venv</span> .venv
-<span class="cmd">source</span> .venv/bin/activate
-<span class="comment"># Windows: .venv\Scripts\activate</span>
-
-<span class="comment"># Install</span>
-<span class="cmd">pip install</span> -e <span class="str">".[dev]"</span>
-<span class="cmd">pip install</span> -e <span class="str">".[ai]"</span>  <span class="comment"># + YOLOv8</span>
-
-<span class="comment"># Run</span>
-<span class="cmd">python</span> main.py \
-  --connect udp://:14540</pre>
-      </div>
-
-      <!-- Docker -->
-      <div class="qs-card">
-        <div class="qs-header">
-          <span class="qs-title">🐳 Docker</span>
-          <span class="qs-tag tag-isolated">System-level isolation</span>
-        </div>
-        <pre class="code-block"><span class="comment"># Build image</span>
-<span class="cmd">docker build</span> -t opendrone .
-
-<span class="comment"># Run (pass UDP port for SITL)</span>
-<span class="cmd">docker run</span> --rm \
-  --network host \
-  opendrone \
-  --connect udp://:14540
-
-<span class="comment"># With camera device</span>
-<span class="cmd">docker run</span> --rm \
-  --network host \
-  --device /dev/video0 \
-  opendrone</pre>
       </div>
 
     </div>
@@ -823,13 +780,7 @@
         <span class="qs-tag tag-simple">No hardware needed</span>
       </div>
       <pre class="code-block"><span class="comment"># Poetry</span>
-<span class="cmd">poetry run pytest</span> tests/ -v
-
-<span class="comment"># pip venv</span>
-<span class="cmd">pytest</span> tests/ -v
-
-<span class="comment"># Docker</span>
-<span class="cmd">docker run</span> --rm opendrone pytest tests/ -v</pre>
+<span class="cmd">poetry run pytest</span> tests/ -v</pre>
     </div>
   </div>
 </section>

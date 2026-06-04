@@ -118,7 +118,10 @@ class TestArmDisarm:
     async def test_arm_propagates_action_error(self, mock_drone):
         from mavsdk.action import ActionError
 
-        mock_drone.action.arm.side_effect = ActionError("Arming denied")
+        result = MagicMock()
+        result.result = "COMMAND_DENIED"
+        result.result_str = "Arming denied"
+        mock_drone.action.arm.side_effect = ActionError(result, "action.arm")
 
         ctrl = DroneController()
         with patch.object(ctrl, "_drone", mock_drone):

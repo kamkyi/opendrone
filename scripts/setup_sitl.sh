@@ -34,9 +34,9 @@ echo "  Found: $PX4_PATH"
 # ── 2. Validate Python environment ────────────────────────────────────────────
 print_step "Checking Python environment"
 $PYTHON --version
-$PYTHON -c "import mavsdk"       && echo "  [OK] mavsdk"      || echo "  [MISSING] mavsdk — run: pip install mavsdk"
-$PYTHON -c "import cv2"          && echo "  [OK] opencv"      || echo "  [MISSING] opencv — run: pip install opencv-python"
-$PYTHON -c "import yaml"         && echo "  [OK] PyYAML"      || echo "  [MISSING] PyYAML — run: pip install PyYAML"
+$PYTHON -c "import mavsdk"       && echo "  [OK] mavsdk"      || echo "  [MISSING] mavsdk — run: poetry install"
+$PYTHON -c "import cv2"          && echo "  [OK] opencv"      || echo "  [MISSING] opencv — run: poetry install"
+$PYTHON -c "import yaml"         && echo "  [OK] PyYAML"      || echo "  [MISSING] PyYAML — run: poetry install"
 $PYTHON -c "import ultralytics"  && echo "  [OK] ultralytics" || echo "  [OPTIONAL] ultralytics not found — PlaceholderDetector will be used"
 
 # ── 3. Ensure log and model directories exist ──────────────────────────────────

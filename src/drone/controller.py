@@ -91,18 +91,21 @@ class DroneController:
         logger.info("Connecting to flight controller at %s …", self._address)
         await self._drone.connect(system_address=self._address)
 
+        async def wait_until_connected() -> None:
+            async for state in self._drone.core.connection_state():
+                if state.is_connected:
+                    self._connected = True
+                    logger.info("Flight controller connected.")
+                    return
+            raise ConnectionError("Connection state stream ended before discovery.")
+
         try:
-            async with asyncio.timeout(self._timeout):
-                async for state in self._drone.core.connection_state():
-                    if state.is_connected:
-                        self._connected = True
-                        logger.info("Flight controller connected.")
-                        break
+            await asyncio.wait_for(wait_until_connected(), timeout=self._timeout)
         except asyncio.TimeoutError:
             raise ConnectionError(
                 f"Could not connect to flight controller at '{self._address}' "
                 f"within {self._timeout} s."
-            )
+            ) from None
 
         # Wait for a healthy global position estimate before allowing any
         # flight commands.  This ensures GPS lock + home position are set.
