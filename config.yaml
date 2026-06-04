@@ -1,0 +1,61 @@
+# ── Drone connection ───────────────────────────────────────────────────────────
+drone:
+  connection_address: "udp://:14540" # Override with --connect on CLI
+  connection_timeout: 30 # Seconds to wait for FC discovery
+  takeoff_altitude: 5.0 # Metres above home position
+
+# ── Telemetry & health ─────────────────────────────────────────────────────────
+telemetry:
+  battery_warning_level: 0.20 # Fractional (0–1) — triggers a warning log
+  battery_critical_level: 0.15 # Fractional (0–1) — triggers RTL
+  telemetry_timeout: 3.0 # Seconds without update → stale → RTL
+  gps_min_fix_type: 3 # Minimum fix type required (3 = 3D Fix)
+
+# ── Offboard velocity controller ──────────────────────────────────────────────
+offboard:
+  velocity_limit: 3.0 # m/s — absolute clamp on NED velocity components
+  yaw_rate_limit: 45.0 # deg/s — clamp on commanded yaw rate
+  heartbeat_interval: 0.1 # Seconds between setpoint republishes (~10 Hz)
+
+# ── Camera pipeline ────────────────────────────────────────────────────────────
+camera:
+  device_id: 0 # OpenCV device index or GStreamer/V4L2 pipeline string
+  frame_width: 1280
+  frame_height: 720
+  fps: 30.0
+
+# ── Object detection ───────────────────────────────────────────────────────────
+detection:
+  model_path: "models/yolov8n.pt"
+  confidence_threshold: 0.50
+  nms_threshold: 0.45
+  target_class: "person" # COCO class name to track
+  use_placeholder: true # Use synthetic PlaceholderDetector (no GPU/model needed)
+
+# ── Visual tracking (PID) ──────────────────────────────────────────────────────
+tracking:
+  pid:
+    x: # Horizontal centering → yaw rate (pixels → deg/s)
+      kp: 0.06
+      ki: 0.001
+      kd: 0.012
+    y: # Vertical centering → down velocity (pixels → m/s)
+      kp: 0.004
+      ki: 0.0001
+      kd: 0.001
+    z: # Distance control → forward velocity (area ratio error → m/s)
+      kp: 2.5
+      ki: 0.0
+      kd: 0.15
+
+  target_area_ratio: 0.05 # Desired (bbox area / frame area) to maintain
+  max_yaw_rate_deg_s: 30.0 # deg/s
+  max_vertical_vel: 1.0 # m/s
+  max_forward_vel: 2.0 # m/s
+  dead_zone_pixels: 20 # Pixel radius around centre treated as "centred"
+
+# ── Logging ────────────────────────────────────────────────────────────────────
+logging:
+  level: "INFO"
+  format: "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+  file: "logs/drone.log"

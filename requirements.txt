@@ -1,0 +1,9 @@
+# ── Core runtime ──────────────────────────────────────────────────────────────
+mavsdk>=1.4.0
+opencv-python>=4.8.0
+numpy>=1.24.0
+PyYAML>=6.0
+
+# ── Optional: YOLOv8 inference ────────────────────────────────────────────────
+# Install manually:  pip install ultralytics>=8.0.0
+# If absent, the PlaceholderDetector is used automatically.
