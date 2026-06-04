@@ -14,7 +14,7 @@ Orchestrates all subsystems in a single asyncio event loop:
 
 Usage
 -----
-    python main.py --connect udp://:14540
+    python main.py --connect udpin://0.0.0.0:14540
     python main.py --connect serial:///dev/ttyUSB0:57600 --config config.yaml
 """
 
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import logging
 import os
 import signal
@@ -37,6 +38,7 @@ from src.safety.failsafe import FailsafeLevel, SafetyMonitor
 from src.tracking.tracker import VisualTracker
 from src.vision.camera import CameraCapture
 from src.vision.detector import build_detector
+from src.web.dashboard import DashboardServer
 
 # ---------------------------------------------------------------------------
 # Bootstrap helpers
@@ -139,99 +141,136 @@ async def run(config: dict, connection_override: Optional[str] = None) -> None:
         dead_zone_pixels=track_cfg["dead_zone_pixels"],
     )
 
+    web_cfg = config.get("dashboard", {})
+    dashboard = DashboardServer(
+        host=web_cfg.get("host", "0.0.0.0"),
+        port=web_cfg.get("port", 8765),
+    )
+    dashboard.start()
+
     # ── Graceful shutdown via OS signals ─────────────────────────────────────
     shutdown_event = asyncio.Event()
+    main_task = asyncio.current_task()
 
     def _on_signal(*_: object) -> None:
         log.info("Shutdown signal received.")
         shutdown_event.set()
+        if main_task is not None:
+            main_task.cancel()
 
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, _on_signal)
 
-    # ── Connect, arm, take off ────────────────────────────────────────────────
-    await controller.connect()
-    telemetry_monitor.start()
-    safety.start()
+    # ── Dashboard telemetry push — starts immediately so page shows status ───
+    async def _push_telemetry() -> None:
+        """Push telemetry to the dashboard at 2 Hz regardless of camera state."""
+        while not shutdown_event.is_set():
+            dashboard.update(telemetry_monitor.snapshot)
+            await asyncio.sleep(0.5)
 
-    await controller.arm()
-    await controller.takeoff(altitude_m=drone_cfg["takeoff_altitude"])
+    telemetry_task: Optional[asyncio.Task] = None
+    should_rtl = False
 
-    # Give the drone time to climb to the target altitude.
-    log.info("Climbing to %.1f m — waiting 5 s …", drone_cfg["takeoff_altitude"])
-    await asyncio.sleep(5)
+    try:
+        telemetry_task = asyncio.create_task(_push_telemetry())
 
-    await offboard.start()
-    log.info("Offboard active. Entering tracking loop.")
+        # ── Connect, arm, take off ────────────────────────────────────────────
+        await controller.connect()
+        telemetry_monitor.start()
+        safety.start()
 
-    # ── Camera / detection / tracking loop ───────────────────────────────────
-    target_class = detect_cfg["target_class"]
+        await controller.arm()
+        await controller.takeoff(altitude_m=drone_cfg["takeoff_altitude"])
+        should_rtl = True
 
-    async with CameraCapture(
-        device_id=camera_cfg["device_id"],
-        frame_width=camera_cfg["frame_width"],
-        frame_height=camera_cfg["frame_height"],
-        fps=camera_cfg["fps"],
-    ) as camera:
-        frame_w, frame_h = camera.frame_size
-        log.info("Camera ready: %dx%d", frame_w, frame_h)
+        # Give the drone time to climb to the target altitude.
+        log.info("Climbing to %.1f m — waiting 5 s …", drone_cfg["takeoff_altitude"])
+        await asyncio.sleep(5)
 
-        async for frame, _ts in camera.frames():
-            # ── Abort conditions ─────────────────────────────────────────────
-            if shutdown_event.is_set():
-                log.info("Shutdown requested — exiting tracking loop.")
-                break
+        await offboard.start()
+        log.info("Offboard active. Entering tracking loop.")
 
-            if safety.status.level == FailsafeLevel.CRITICAL:
-                log.critical("Critical safety condition — exiting tracking loop.")
-                break
+        # ── Camera / detection / tracking loop ───────────────────────────────
+        target_class = detect_cfg["target_class"]
 
-            # ── Object detection ─────────────────────────────────────────────
-            detections = detector.detect(frame, target_class=target_class)
+        async with CameraCapture(
+            device_id=camera_cfg["device_id"],
+            frame_width=camera_cfg["frame_width"],
+            frame_height=camera_cfg["frame_height"],
+            fps=camera_cfg["fps"],
+        ) as camera:
+            frame_w, frame_h = camera.frame_size
+            log.info("Camera ready: %dx%d", frame_w, frame_h)
 
-            if detections:
-                # Track the highest-confidence detection.
-                best = max(detections, key=lambda d: d.confidence)
-                cmd = tracker.compute(
-                    detection=best,
-                    frame_width=frame_w,
-                    frame_height=frame_h,
+            async for frame, _ts in camera.frames():
+                # ── Abort conditions ─────────────────────────────────────────
+                if shutdown_event.is_set():
+                    log.info("Shutdown requested — exiting tracking loop.")
+                    break
+
+                if safety.status.level == FailsafeLevel.CRITICAL:
+                    log.critical("Critical safety condition — exiting tracking loop.")
+                    break
+
+                # ── Object detection ─────────────────────────────────────────
+                detections = detector.detect(frame, target_class=target_class)
+
+                if detections:
+                    # Track the highest-confidence detection.
+                    best = max(detections, key=lambda d: d.confidence)
+                    cmd = tracker.compute(
+                        detection=best,
+                        frame_width=frame_w,
+                        frame_height=frame_h,
+                    )
+                    log.debug(
+                        "Tracking %s (conf=%.2f) | cmd: fwd=%.2f  down=%.2f  yaw=%.1f°/s",
+                        best.class_name,
+                        best.confidence,
+                        cmd.forward_m_s,
+                        cmd.down_m_s,
+                        cmd.yaw_speed_deg_s,
+                    )
+                else:
+                    # No target — hover and reset PID state.
+                    tracker.reset()
+                    cmd = tracker.no_target_command()
+
+                # ── Send velocity command ─────────────────────────────────────
+                await offboard.send_velocity_body(
+                    forward_m_s=cmd.forward_m_s,
+                    right_m_s=cmd.right_m_s,
+                    down_m_s=cmd.down_m_s,
+                    yaw_speed_deg_s=cmd.yaw_speed_deg_s,
                 )
-                log.debug(
-                    "Tracking %s (conf=%.2f) | cmd: fwd=%.2f  down=%.2f  yaw=%.1f°/s",
-                    best.class_name,
-                    best.confidence,
-                    cmd.forward_m_s,
-                    cmd.down_m_s,
-                    cmd.yaw_speed_deg_s,
-                )
-            else:
-                # No target — hover and reset PID state.
-                tracker.reset()
-                cmd = tracker.no_target_command()
 
-            # ── Send velocity command ─────────────────────────────────────────
-            await offboard.send_velocity_body(
-                forward_m_s=cmd.forward_m_s,
-                right_m_s=cmd.right_m_s,
-                down_m_s=cmd.down_m_s,
-                yaw_speed_deg_s=cmd.yaw_speed_deg_s,
-            )
+    except asyncio.CancelledError:
+        log.info("Shutdown requested — cancelling active operation.")
 
-    # ── Shutdown sequence ─────────────────────────────────────────────────────
-    log.info("Shutting down subsystems …")
-    safety.stop()
-    telemetry_monitor.stop()
+    finally:
+        # ── Shutdown sequence ─────────────────────────────────────────────────
+        log.info("Shutting down subsystems …")
 
-    if offboard.is_active:
-        await offboard.stop()
+        if telemetry_task is not None:
+            telemetry_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await telemetry_task
 
-    # Only command RTL if no critical event already handled it.
-    if safety.status.level != FailsafeLevel.CRITICAL:
-        await controller.return_to_launch()
+        dashboard.stop()
+        safety.stop()
+        telemetry_monitor.stop()
 
-    log.info("Shutdown complete.")
+        if offboard.is_active:
+            await offboard.stop()
+
+        # Only command RTL if the app got far enough to take off and no
+        # critical event already handled it.
+        if should_rtl and safety.status.level != FailsafeLevel.CRITICAL:
+            await controller.return_to_launch()
+
+        controller.close()
+        log.info("Shutdown complete.")
 
 
 # ---------------------------------------------------------------------------
@@ -251,7 +290,7 @@ def parse_args() -> argparse.Namespace:
         metavar="URI",
         help=(
             "MAVLink connection string (overrides config.yaml). "
-            "Examples: udp://:14540  serial:///dev/ttyUSB0:57600  tcp://192.168.1.10:5760"
+            "Examples: udpin://0.0.0.0:14540  serial:///dev/ttyUSB0:57600  tcp://192.168.1.10:5760"
         ),
     )
     parser.add_argument(

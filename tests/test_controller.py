@@ -96,6 +96,23 @@ class TestConnect:
             with pytest.raises(ConnectionError, match="Could not connect"):
                 await ctrl.connect()
 
+    async def test_connect_timeout_during_mavsdk_connect_stops_server(self):
+        """connect() cleans up mavsdk_server if MAVSDK connect itself hangs."""
+        drone = MagicMock()
+
+        async def _connect_hangs(*args, **kwargs):
+            await asyncio.sleep(10)
+
+        drone.connect = AsyncMock(side_effect=_connect_hangs)
+        drone._stop_mavsdk_server = MagicMock()
+
+        ctrl = DroneController(connection_timeout=0.05)
+        with patch.object(ctrl, "_drone", drone):
+            with pytest.raises(ConnectionError, match="Could not connect"):
+                await ctrl.connect()
+
+        drone._stop_mavsdk_server.assert_called_once()
+
 
 # ---------------------------------------------------------------------------
 # Arm / disarm tests

@@ -66,7 +66,7 @@ sleep 15
 
 # ── 5. Run the AI drone application ───────────────────────────────────────────
 print_step "Starting the AI Drone application"
-echo "  Connecting to SITL at udp://:14540"
-echo "  Press Ctrl-C to stop."
-echo ""
-$PYTHON main.py --connect udp://:14540
+echo "  Connecting to SITL at udpin://0.0.0.0:14540"
+  echo "  Press Ctrl-C to stop."
+  echo ""
+$PYTHON main.py --connect udpin://0.0.0.0:14540

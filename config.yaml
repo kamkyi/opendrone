@@ -1,6 +1,6 @@
 # ── Drone connection ───────────────────────────────────────────────────────────
 drone:
-  connection_address: "udp://:14540" # Override with --connect on CLI
+  connection_address: "udpin://0.0.0.0:14540" # Override with --connect on CLI
   connection_timeout: 30 # Seconds to wait for FC discovery
   takeoff_altitude: 5.0 # Metres above home position
 
@@ -53,6 +53,11 @@ tracking:
   max_vertical_vel: 1.0 # m/s
   max_forward_vel: 2.0 # m/s
   dead_zone_pixels: 20 # Pixel radius around centre treated as "centred"
+
+# ── Web dashboard ─────────────────────────────────────────────────────────────
+dashboard:
+  host: "0.0.0.0" # Bind address (0.0.0.0 = accessible from LAN)
+  port: 8765 # Open http://localhost:8765 in your browser
 
 # ── Logging ────────────────────────────────────────────────────────────────────
 logging:

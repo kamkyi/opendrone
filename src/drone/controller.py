@@ -32,7 +32,7 @@ class DroneController:
     ----------
     connection_address : str
         MAVLink URI recognised by MAVSDK, e.g.:
-          ``udp://:14540``  (SITL default)
+          ``udpin://0.0.0.0:14540``  (SITL default, listen on all interfaces)
           ``serial:///dev/ttyUSB0:57600``
           ``tcp://192.168.1.10:5760``
     connection_timeout : float
@@ -41,7 +41,7 @@ class DroneController:
 
     Example
     -------
-    >>> ctrl = DroneController("udp://:14540")
+    >>> ctrl = DroneController("udpin://0.0.0.0:14540")
     >>> await ctrl.connect()
     >>> await ctrl.arm()
     >>> await ctrl.takeoff(altitude_m=5.0)
@@ -50,7 +50,7 @@ class DroneController:
 
     def __init__(
         self,
-        connection_address: str = "udp://:14540",
+        connection_address: str = "udpin://0.0.0.0:14540",
         connection_timeout: float = 30.0,
     ) -> None:
         self._address = connection_address
@@ -72,6 +72,15 @@ class DroneController:
         """True once the flight controller has been discovered."""
         return self._connected
 
+    def close(self) -> None:
+        """Stop MAVSDK's managed server process if this controller started one."""
+        stop_server = getattr(self._drone, "_stop_mavsdk_server", None)
+        if callable(stop_server):
+            try:
+                stop_server()
+            except Exception as exc:  # pragma: no cover - defensive cleanup
+                logger.debug("Could not stop MAVSDK server cleanly: %s", exc)
+
     # ------------------------------------------------------------------
     # Connection
     # ------------------------------------------------------------------
@@ -89,7 +98,6 @@ class DroneController:
             If no flight controller is found within ``connection_timeout``.
         """
         logger.info("Connecting to flight controller at %s …", self._address)
-        await self._drone.connect(system_address=self._address)
 
         async def wait_until_connected() -> None:
             async for state in self._drone.core.connection_state():
@@ -99,13 +107,21 @@ class DroneController:
                     return
             raise ConnectionError("Connection state stream ended before discovery.")
 
+        async def connect_and_wait() -> None:
+            await self._drone.connect(system_address=self._address)
+            await wait_until_connected()
+
         try:
-            await asyncio.wait_for(wait_until_connected(), timeout=self._timeout)
+            await asyncio.wait_for(connect_and_wait(), timeout=self._timeout)
         except asyncio.TimeoutError:
+            self.close()
             raise ConnectionError(
                 f"Could not connect to flight controller at '{self._address}' "
                 f"within {self._timeout} s."
             ) from None
+        except asyncio.CancelledError:
+            self.close()
+            raise
 
         # Wait for a healthy global position estimate before allowing any
         # flight commands.  This ensures GPS lock + home position are set.
